@@ -1,18 +1,11 @@
 
 import { unlink } from 'node:fs/promises';
 
-import { extractPdfText } from '../services/pdf.service.js';
-import {
-    cleanPdfText,
-    chunkText
-} from '../services/chunk.service.js';
+import { documentQueue } from '../queue/document.queue.js';
 
 import {
-    generateBatchEmbeddings
-} from '../services/batch-embedding.service.js';
-
-import {
-    saveDocumentWithChunks
+    createDocumentRecord,
+    updateDocumentStatus
 } from '../repositories/document.repository.js';
 
 export async function uploadDocument(req, res, next) {
@@ -24,70 +17,110 @@ export async function uploadDocument(req, res, next) {
         });
     }
 
+    let documentId;
+
     try {
-        // 1. Extract text from PDF
-        const extracted = await extractPdfText(req.file.path);
+        // 1. Create document record in PostgreSQL
+        const document = await createDocumentRecord({
+            userId: req.user.id,
+            originalName: req.file.originalname,
+            storedName: req.file.filename,
+            fileSize: req.file.size
+        });
 
-        // 2. Clean extracted text
-        const cleanedText = cleanPdfText(extracted.text);
+        documentId = document.documentId;
 
-        if (!cleanedText) {
-            throw new Error(
-                'No readable text found in the PDF'
-            );
-        }
-
-        // 3. Split text into chunks
-        const chunks = chunkText(cleanedText);
-
-        if (chunks.length === 0) {
-            throw new Error(
-                'Unable to create document chunks'
-            );
-        }
-
-        // 4. Generate embeddings
-        const embeddedChunks = await generateBatchEmbeddings(
-            chunks,
-            { concurrency: 3 }
-        );
-
-        // 5. Save document and chunks in database
-        const savedDocument = await saveDocumentWithChunks(
+        // 2. Add background processing job to BullMQ
+        const job = await documentQueue.add(
+            'process-document',
             {
+                documentId,
                 userId: req.user.id,
+                filePath: req.file.path,
                 originalName: req.file.originalname,
                 storedName: req.file.filename,
-                fileSize: req.file.size,
-                pageCount: extracted.pageCount
-            },
-            embeddedChunks
+                fileSize: req.file.size
+            }
         );
 
-        // 6. Return success response
-        return res.status(201).json({
-            message: 'Document processed successfully',
+        // 3. Return immediately without waiting for PDF processing
+        return res.status(202).json({
+            message: 'Document uploaded and queued for processing',
             document: {
-                id: savedDocument.documentId,
-                originalName: req.file.originalname,
-                pageCount: extracted.pageCount,
-                totalChunks: savedDocument.totalChunks,
-                status: savedDocument.status
+                id: documentId,
+                status: 'uploaded'
+            },
+            job: {
+                id: job.id,
+                status: 'queued'
             }
         });
 
     } catch (error) {
-        next(error);
+        // Mark the document as failed if it was already created.
+        if (documentId) {
+            try {
+                await updateDocumentStatus(
+                    documentId,
+                    req.user.id,
+                    'failed'
+                );
+            } catch (statusError) {
+                console.error(
+                    'Failed to update document status:',
+                    statusError.message
+                );
+            }
+        }
 
-    } finally {
-        // 7. Delete temporary uploaded file
+        // Delete the temporary PDF if queueing failed.
         try {
             await unlink(req.file.path);
         } catch (cleanupError) {
-            console.error(
-                'Failed to delete temporary PDF:',
-                cleanupError.message
-            );
+            if (cleanupError.code !== 'ENOENT') {
+                console.error(
+                    'Failed to delete uploaded PDF:',
+                    cleanupError.message
+                );
+            }
         }
+
+        next(error);
+    }
+}
+
+
+import { getDocumentStatus } from '../repositories/document.repository.js';
+
+export async function getDocumentStatusController(req, res, next) {
+    try {
+        const { documentId } = req.params;
+
+        const document = await getDocumentStatus(
+            documentId,
+            req.user.id
+        );
+
+        if (!document) {
+            return res.status(404).json({
+                error: {
+                    message: 'Document not found'
+                }
+            });
+        }
+
+        return res.status(200).json({
+            document: {
+                id: document.id,
+                originalName: document.original_name,
+                pageCount: document.page_count,
+                status: document.status,
+                totalChunks: document.total_chunks,
+                createdAt: document.created_at,
+                updatedAt: document.updated_at
+            }
+        });
+    } catch (error) {
+        next(error);
     }
 }

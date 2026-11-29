@@ -101,11 +101,90 @@ function validateChunks(chunks) {
     }
 }
 
-export async function saveDocumentWithChunks(
-    document,
-    chunks
-) {
+// Create document metadata when the user uploads a PDF.
+export async function createDocumentRecord(document) {
     validateDocument(document);
+
+    const result = await pool.query(
+        `INSERT INTO documents (
+            user_id,
+            original_name,
+            stored_name,
+            file_size,
+            page_count,
+            status
+        )
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING id, status`,
+        [
+            document.userId,
+            document.originalName,
+            document.storedName,
+            document.fileSize,
+            null,
+            'uploaded'
+        ]
+    );
+
+    
+
+    return {
+        documentId: result.rows[0].id,
+        status: result.rows[0].status
+    };
+}
+
+
+
+export async function updateDocumentStatus(documentId, userId, status) {
+    const allowedStatuses = [
+        'uploaded',
+        'processing',
+        'completed',
+        'failed'
+    ];
+
+    if (!allowedStatuses.includes(status)) {
+        throw new Error('Invalid document status');
+    }
+
+    const result = await pool.query(
+        `UPDATE documents
+         SET status = $3,
+             updated_at = NOW()
+         WHERE id = $1
+           AND user_id = $2
+         RETURNING id, status`,
+        [documentId, userId, status]
+    );
+
+    if (result.rowCount === 0) {
+        throw new Error('Document not found');
+    }
+
+    return result.rows[0];
+}
+
+
+// Save embeddings and chunks for an existing document.
+export async function saveDocumentWithChunks(document, chunks) {
+    if (!document?.documentId) {
+        throw new Error('Document ID is required');
+    }
+
+    if (!document.userId) {
+        throw new Error('User ID is required');
+    }
+
+    if (
+        document.pageCount !== null &&
+        document.pageCount !== undefined &&
+        (!Number.isInteger(document.pageCount) ||
+            document.pageCount <= 0)
+    ) {
+        throw new Error('Invalid document page count');
+    }
+
     validateChunks(chunks);
 
     const client = await pool.connect();
@@ -115,31 +194,30 @@ export async function saveDocumentWithChunks(
         await client.query('BEGIN');
         transactionStarted = true;
 
-        // 1. Insert document metadata
+        // 1. Verify document ownership and mark as processing.
         const documentResult = await client.query(
-            `INSERT INTO documents (
-                user_id,
-                original_name,
-                stored_name,
-                file_size,
-                page_count,
-                status
-            )
-            VALUES ($1, $2, $3, $4, $5, $6)
-            RETURNING id`,
+            `UPDATE documents
+             SET status = 'processing',
+                 page_count = $3,
+                 updated_at = NOW()
+             WHERE id = $1
+               AND user_id = $2
+               AND status IN ('uploaded', 'processing')
+             RETURNING id`,
             [
+                document.documentId,
                 document.userId,
-                document.originalName,
-                document.storedName,
-                document.fileSize,
-                document.pageCount ?? null,
-                'processing'
+                document.pageCount ?? null
             ]
         );
 
+        if (documentResult.rowCount === 0) {
+            throw new Error('Document not found or cannot be processed');
+        }
+
         const documentId = documentResult.rows[0].id;
 
-        // 2. Prepare chunk insertion
+        // 2. Prepare chunk insertion.
         const values = [];
         const placeholders = [];
 
@@ -169,7 +247,7 @@ export async function saveDocumentWithChunks(
             );
         });
 
-        // 3. Insert all chunks
+        // 3. Insert all chunks.
         await client.query(
             `INSERT INTO document_chunks (
                 document_id,
@@ -184,7 +262,7 @@ export async function saveDocumentWithChunks(
             values
         );
 
-        // 4. Mark document as completed
+        // 4. Mark document as completed.
         await client.query(
             `UPDATE documents
              SET status = 'completed',
@@ -221,7 +299,7 @@ export async function saveDocumentWithChunks(
     }
 }
 
-
+// Find semantically similar chunks belonging to the authenticated user.
 export async function searchSimilarChunks(
     userId,
     queryEmbedding,
@@ -267,3 +345,33 @@ export async function searchSimilarChunks(
     return result.rows;
 }
 
+
+export async function getDocumentStatus(documentId, userId) {
+    if (!documentId || !userId) {
+        throw new Error('Document ID and user ID are required');
+    }
+
+    const result = await pool.query(
+        `SELECT
+            d.id,
+            d.original_name,
+            d.page_count,
+            d.status,
+            d.created_at,
+            d.updated_at,
+            COUNT(dc.id)::INTEGER AS total_chunks
+         FROM documents d
+         LEFT JOIN document_chunks dc
+            ON dc.document_id = d.id
+         WHERE d.id = $1
+           AND d.user_id = $2
+         GROUP BY d.id`,
+        [documentId, userId]
+    );
+
+    if (result.rowCount === 0) {
+        return null;
+    }
+
+    return result.rows[0];
+}
