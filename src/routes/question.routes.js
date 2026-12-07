@@ -1,7 +1,7 @@
 import express from 'express';
 
 import {
-    authenticateToken
+    authenticateToken, requireCompanyAccess
 } from '../middleware/auth.middleware.js';
 
 import {
@@ -10,6 +10,6 @@ import {
 
 const router = express.Router();
 
-router.post('/ask', authenticateToken, askQuestion);
+router.post('/ask', authenticateToken, requireCompanyAccess, askQuestion);
 
 export default router;

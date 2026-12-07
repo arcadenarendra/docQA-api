@@ -1,35 +1,5 @@
-
-import { registerSchema } from '../utils/auth.validation.js';
-import { registerUser } from '../services/auth.service.js';
+import { getUserById } from '../services/auth.service.js';
 import jwt from 'jsonwebtoken';
-
-export async function register(req, res, next) {
-    try {
-        const validation = registerSchema.safeParse(req.body);
-
-        if (!validation.success) {
-            return res.status(400).json({
-                error: {
-                    message: 'Validation failed',
-                    details: validation.error.issues.map(issue => ({
-                        field: issue.path.join('.'),
-                        message: issue.message
-                    }))
-                }
-            });
-        }
-
-        const user = await registerUser(validation.data);
-
-        return res.status(201).json({
-            message: 'User registered successfully',
-            user
-        });
-    } catch (error) {
-        next(error);
-    }
-}
-
 
 export function authenticateToken(req, res, next) {
     const authHeader = req.headers.authorization;
@@ -79,4 +49,23 @@ export function authenticateToken(req, res, next) {
             }
         });
     }
+}
+export async function requireCompanyAccess(req, res, next) {
+    try {
+        const user = await getUserById(req.user.id);
+        if (!user || !['employee', 'admin'].includes(user.role)) {
+            return res.status(403).json({ error: { message: 'Company account approval required' } });
+        }
+        req.user = user;
+        next();
+    } catch (error) {
+        next(error);
+    }
+}
+
+export function requireAdmin(req, res, next) {
+    if (req.user.role !== 'admin') {
+        return res.status(403).json({ error: { message: 'HR administrator access required' } });
+    }
+    next();
 }

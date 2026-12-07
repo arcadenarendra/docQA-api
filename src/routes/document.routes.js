@@ -2,7 +2,7 @@
 import express from 'express';
 
 import { uploadPdf } from '../middleware/upload.middleware.js';
-import { authenticateToken } from '../middleware/auth.middleware.js';
+import { authenticateToken, requireCompanyAccess, requireAdmin } from '../middleware/auth.middleware.js';
 
 import {
     uploadDocument,
@@ -15,6 +15,8 @@ const router = express.Router();
 router.post(
     '/upload',
     authenticateToken,
+    requireCompanyAccess,
+    requireAdmin,
     uploadPdf,
     uploadDocument
 );
@@ -23,6 +25,8 @@ router.post(
 router.get(
     '/:documentId/status',
     authenticateToken,
+    requireCompanyAccess,
+    requireAdmin,
     getDocumentStatusController
 );
 

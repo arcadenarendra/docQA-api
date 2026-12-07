@@ -35,7 +35,7 @@ export async function askQuestion(req, res, next) {
         // 2. Generate query embedding
         const queryEmbedding = await generateQueryEmbedding(question);
 
-        // 3. Search only the authenticated user's documents
+        // 3. Search published company documents
         const chunks = await searchSimilarChunks(
             req.user.id,
             queryEmbedding,
@@ -45,7 +45,7 @@ export async function askQuestion(req, res, next) {
         // 4. Handle no matching documents
         if (chunks.length === 0) {
             return res.status(200).json({
-                answer: 'No relevant information was found in your uploaded documents.',
+                answer: 'No relevant information was found in the company documents.',
                 sources: []
             });
         }

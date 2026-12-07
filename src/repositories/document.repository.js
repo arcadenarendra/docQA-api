@@ -112,9 +112,10 @@ export async function createDocumentRecord(document) {
             stored_name,
             file_size,
             page_count,
+            company_visible,
             status
         )
-        VALUES ($1, $2, $3, $4, $5, $6)
+        VALUES ($1, $2, $3, $4, $5, TRUE, $6)
         RETURNING id, status`,
         [
             document.userId,
@@ -299,7 +300,7 @@ export async function saveDocumentWithChunks(document, chunks) {
     }
 }
 
-// Find semantically similar chunks belonging to the authenticated user.
+// Find semantically similar chunks published to the company knowledge base.
 export async function searchSimilarChunks(
     userId,
     queryEmbedding,
@@ -335,7 +336,7 @@ export async function searchSimilarChunks(
          FROM document_chunks dc
          INNER JOIN documents d
             ON d.id = dc.document_id
-         WHERE d.user_id = $1
+         WHERE d.company_visible AND EXISTS (SELECT 1 FROM users WHERE id = $1 AND role IN ('employee', 'admin'))
            AND d.status = 'completed'
          ORDER BY dc.embedding <=> $2::public.vector
          LIMIT $3`,
