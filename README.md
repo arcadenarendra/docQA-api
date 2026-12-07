@@ -1,6 +1,6 @@
 # Company document Q&A API
 
-HR administrators upload company policy PDFs. Approved employees ask questions such as ?How many days of annual leave can I carry forward?? The API searches completed company documents and returns an answer with the retrieved document names and chunk indexes.
+HR administrators upload company policy PDFs. Approved employees ask questions such as “How many days of annual leave can I carry forward?” The API searches completed company documents and returns an answer with the retrieved document names and chunk indexes.
 
 ## Run locally
 
@@ -35,12 +35,12 @@ Set a role back to pending to revoke company access. Changes apply on the next p
 
 | Method and path | Caller | Request or response |
 | --- | --- | --- |
-| POST /api/v1/auth/register | Anyone | JSON with email and password (8?72 characters, up to 72 UTF-8 bytes). Returns user ID. |
+| POST /api/v1/auth/register | Anyone | JSON with email and password (8–72 characters, up to 72 UTF-8 bytes). Returns user ID. |
 | POST /api/v1/auth/login | Registered account | JSON with email and password. Returns a one-hour token. |
 | GET /api/v1/auth/me | Signed-in account | Returns the current account and role. |
 | POST /api/v1/documents/upload | Admin | Multipart field named document, one PDF up to 10 MiB. Returns 202 and a document ID. |
 | GET /api/v1/documents/:documentId/status | Uploading admin | Poll until completed or failed. |
-| POST /api/v1/questions/ask | Employee or admin | JSON with a question of 1?1000 characters. Returns answer and sources. |
+| POST /api/v1/questions/ask | Employee or admin | JSON with a question of 1–1000 characters. Returns answer and sources. |
 | GET /health and GET /health/db | Anyone | API and database availability. |
 
 Send the login token as an Authorization header with the value **Bearer TOKEN**. Example in PowerShell, after setting the two token variables from separate login responses:
