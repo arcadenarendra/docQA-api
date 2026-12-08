@@ -5,6 +5,7 @@
   "main": "src/server.js",
   "scripts": {
     "test": "vitest run",
+    "test:smoke": "node test/smoke.mjs",
     "start": "node src/server.js",
     "worker": "node src/worker.js",
     "dev": "nodemon src/server.js",

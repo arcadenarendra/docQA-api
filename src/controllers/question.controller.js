@@ -45,7 +45,7 @@ export async function askQuestion(req, res, next) {
         // 4. Handle no matching documents
         if (chunks.length === 0) {
             return res.status(200).json({
-                answer: 'No relevant information was found in the company documents.',
+                answer: 'I don\'t have enough information to answer that yet.',
                 sources: []
             });
         }

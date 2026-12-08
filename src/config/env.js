@@ -13,13 +13,8 @@ const envSchema = z.object({
     GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required'),  
 
     EMBEDDING_DIM: z.coerce.number()
-    
-    .int()
-    .refine(
-        value => [768, 1536, 3072].includes(value),
-        'EMBEDDING_DIM must be 768, 1536, or 3072'
-    )
-    .default(768)
+        .refine(value => value === 768, 'EMBEDDING_DIM must match the database schema (768)')
+        .default(768)
 });
 
 const result = envSchema.safeParse(process.env);

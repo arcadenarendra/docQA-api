@@ -376,3 +376,19 @@ export async function getDocumentStatus(documentId, userId) {
 
     return result.rows[0];
 }
+
+
+export async function listCompanyDocuments() {
+    const { rows } = await pool.query(
+        'SELECT id, original_name, status, created_at FROM documents WHERE company_visible ORDER BY created_at DESC, id'
+    );
+    return rows;
+}
+
+export async function removeCompanyDocument(id) {
+    const result = await pool.query(
+        "DELETE FROM documents WHERE id = $1 AND company_visible AND status IN ('completed', 'failed') RETURNING id",
+        [id]
+    );
+    return result.rowCount === 1;
+}

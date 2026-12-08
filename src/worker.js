@@ -5,6 +5,7 @@ import { unlink } from 'node:fs/promises';
 
 import redisConnection from './config/redis.js';
 import { processDocument } from './services/document-processing.service.js';
+import { pool } from './db/pool.js';
 
 const documentWorker = new Worker(
     'document-processing',
@@ -84,3 +85,16 @@ documentWorker.on('failed', async (job, error) => {
         }
     }
 });
+
+documentWorker.on('error', error => {
+    console.error('Document worker error:', error.message);
+});
+
+async function shutdown() {
+    await documentWorker.close();
+    redisConnection.disconnect();
+    await pool.end();
+}
+
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);

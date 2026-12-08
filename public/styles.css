@@ -1,0 +1,115 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #242540;
+  background: #f4f4fa;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+header {
+  padding: 1.15rem clamp(1rem, 5vw, 5rem);
+  border-bottom: 1px solid #d7d8e6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.brand, #account { display: flex; align-items: center; gap: .75rem; }
+.brand { font-weight: 750; }
+#identity { overflow-wrap: anywhere; }
+.mark {
+  display: grid;
+  place-items: center;
+  background: #41408c;
+  color: white;
+  height: 2.15rem;
+  width: 2.15rem;
+  border-radius: .45rem;
+  font: bold 1.35rem Georgia, serif;
+}
+main {
+  margin: auto;
+  max-width: 77rem;
+  padding: clamp(2rem, 9vw, 8rem) clamp(1rem, 5vw, 4rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.03fr);
+  align-items: start;
+  gap: clamp(2rem, 6vw, 6rem);
+}
+.label { font-size: .75rem; font-weight: 750; text-transform: uppercase; letter-spacing: .13em; }
+h1 { font: 500 clamp(2.65rem, 5.3vw, 5rem)/.98 Georgia, serif; margin: .7em 0 .4em; letter-spacing: -.055em; }
+p { line-height: 1.55; }
+.intro > p:last-child { max-width: 32ch; color: #51546c; }
+.workspace { display: grid; gap: 1rem; min-width: 0; }
+.panel { background: #ffffff; border: 1px solid #d7d8e6; border-radius: .85rem; padding: clamp(1.15rem, 4vw, 2.25rem); }
+h2 { margin: 0 0 1rem; font: 500 2rem/1.1 Georgia, serif; }
+form { display: grid; gap: .65rem; }
+label { font-size: .9rem; font-weight: 650; }
+input, textarea, button { font: inherit; }
+input, textarea { width: 100%; border: 1px solid #86899f; padding: .7rem; border-radius: .35rem; background: white; color: inherit; }
+textarea { min-height: 6rem; resize: vertical; }
+button { cursor: pointer; justify-self: start; border: 1px solid transparent; border-radius: .35rem; padding: .58rem .88rem; background: #41408c; color: white; font-weight: 650; }
+form button { margin-top: .45rem; }
+button:disabled { opacity: .65; cursor: wait; }
+.secondary, .link { color: #41408c; background: transparent; }
+.secondary { border-color: #86899f; }
+.link { margin-top: .6rem; padding-left: 0; text-decoration: underline; }
+:focus-visible { outline: 3px solid #5147bf; outline-offset: 3px; }
+#message { margin: 0; padding: .75rem 1rem; border: 1px solid #d7d8e6; border-radius: .35rem; background: #ffffff; overflow-wrap: anywhere; }
+#result { margin-top: 1.5rem; border-top: 1px solid #d7d8e6; overflow-wrap: anywhere; }
+#answer { white-space: pre-wrap; }
+#upload-status:empty { display: none; }
+@media (max-width: 720px) { main { grid-template-columns: 1fr; } }
+
+main:has(#questions:not([hidden])) { display: block; max-width: 82rem; padding-block: clamp(1rem, 4vw, 3rem); }
+main:has(#questions:not([hidden])) .intro { display: none; }
+#questions { padding: 0; overflow: hidden; }
+.chat-heading { display: flex; align-items: center; gap: .8rem; padding: 1rem 1.25rem; background: #272748; color: #ffffff; }
+.chat-heading h2 { font-size: 1.55rem; margin: 0; overflow-wrap: anywhere; }
+.chat-heading small { color: #d9daf1; }
+.avatar { display: grid; place-items: center; flex: none; width: 2.8rem; height: 2.8rem; border-radius: 50%; background: #e3dfff; color: #393467; font: 1.5rem Georgia, serif; }
+.transcript { height: clamp(16rem, 52dvh, 35rem); overflow-y: auto; padding: 1rem clamp(.8rem, 3vw, 2rem); background: #f0f1f8; }
+.source-note { color: #616375; font-size: .82rem; text-align: center; margin: .2rem 0 1.4rem; }
+.bubble { width: fit-content; max-width: 82%; padding: .7rem 1rem; margin: .65rem 0; border-radius: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.incoming { background: white; border: 1px solid #dcddeb; border-bottom-left-radius: .25rem; }
+.outgoing { background: #dedbff; margin-left: auto; border-bottom-right-radius: .25rem; }
+#question-form { grid-template-columns: minmax(0,1fr) auto; padding: .8rem; border-top: 1px solid #d7d8e6; }
+#question-form input, #question-form button { border-radius: 2rem; }
+#question-form button { margin: 0; padding-inline: 1.25rem; }
+@media (max-width: 540px) {
+  main:has(#questions:not([hidden])) { padding: .65rem; }
+  #account { max-width: 100%; font-size: .85rem; }
+  #sign-out { flex-shrink: 0; }
+  .bubble { max-width: 90%; }
+}
+
+#requests, #document-list { list-style: none; margin: 0; padding: 0; }
+#requests li, #document-list li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .8rem 0; border-top: 1px solid #d7d8e6; }
+#requests span, #document-list span { overflow-wrap: anywhere; min-width: 0; }
+
+.desk-intro, .question-guide, .admin-tools { display: none; }
+.workspace:has(#questions:not([hidden])) { grid-template-columns: minmax(0, 2.2fr) minmax(15rem, 1fr); align-items: start; gap: 1.5rem clamp(1.5rem, 3vw, 3rem); }
+.workspace:has(#questions:not([hidden])) .desk-intro { display: block; grid-column: 1 / -1; }
+.desk-intro h1 { font-size: clamp(2.2rem, 4vw, 3.5rem); margin: 0; }
+.desk-intro p, .question-guide p { color: #55576e; }
+.desk-intro p { margin: .65rem 0 0; }
+.workspace:has(#questions:not([hidden])) .question-guide { display: block; padding: 1.4rem 0; border-top: 3px solid #41408c; }
+.question-guide h2 { font-size: 1.65rem; }
+.question-guide h3 { margin: 1.5rem 0 .3rem; font-size: 1rem; }
+.question-guide p { margin: .4rem 0 1rem; max-width: 45ch; }
+#examples { display: grid; }
+#examples button { position: relative; justify-self: stretch; padding: .85rem 1.75rem .85rem 0; text-align: left; line-height: 1.45; color: #393878; background: transparent; border: 0; border-bottom: 1px solid #d7d8e6; border-radius: 0; }
+#examples button::after { content: '\2197'; position: absolute; right: .25rem; top: .85rem; }
+#examples button:hover { color: #241b70; background: #ebeaf5; }
+.admin-tools:has(#admin:not([hidden])) { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; border-top: 1px solid #d7d8e6; padding-top: 1.5rem; margin-top: .5rem; }
+.tools-title { grid-column: 1 / -1; margin: 0; font-size: 1.6rem; }
+.admin-tools .panel h2 { font: 650 1.1rem/1.3 system-ui,sans-serif; }
+#message { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .workspace:has(#questions:not([hidden])), .admin-tools:has(#admin:not([hidden])) { grid-template-columns: minmax(0,1fr); }
+  .desk-intro { padding: .8rem .3rem 0; }
+}
+
+.library { grid-column: 1 / -1; }

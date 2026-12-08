@@ -27,7 +27,7 @@ const fileFilter = (req, file, cb) => {
         file.mimetype !== 'application/pdf' ||
         extension !== '.pdf'
     ) {
-        return cb(new Error('Only PDF files are allowed'));
+        return cb(Object.assign(new Error('Only PDF files are allowed'), { statusCode: 415 }));
     }
 
     cb(null, true);

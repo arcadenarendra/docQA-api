@@ -76,7 +76,7 @@ export async function getMe(req, res, next) {
         }
 
         return res.status(200).json({
-            user
+            user: { ...user, companyName: process.env.COMPANY_NAME?.trim() || "Ai assistant" }
         });
     } catch (error) {
         next(error);

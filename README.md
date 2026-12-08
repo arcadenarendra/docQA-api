@@ -1,16 +1,18 @@
-# Company document Q&A API
+# Ai assistant
 
-HR administrators upload company policy PDFs. Approved employees ask questions such as ìHow many days of annual leave can I carry forward?î The API searches completed company documents and returns an answer with the retrieved document names and chunk indexes.
+Ai assistant is a company policy Q&A workspace. HR admins publish PDFs. Approved employees ask questions and see the source documents and chunk indexes used to answer them. Each deployment represents one company.
 
-## Run locally
+The browser UI and JSON API share an Express server. A separate BullMQ worker extracts PDF text, chunks it and calls Gemini for embeddings. PostgreSQL with pgvector stores policy content and supports semantic search. Redis holds the processing queue. Gemini receives policy text for embeddings and receives retrieved excerpts with the question during answer generation.
 
-Use Node.js 24, PostgreSQL with pgvector installed, Redis at 127.0.0.1:6379, and a Gemini API key. In the target PostgreSQL database run:
+## Local development
+
+Use Node.js 24, PostgreSQL with pgvector, Redis and a Gemini API key. In the target PostgreSQL database, run as a role permitted to install extensions.
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
 ```
 
-Create a local .env with DATABASE_URL, GEMINI_API_KEY and JWT_SECRET (a random secret of at least 32 characters). Keep EMBEDDING_DIM at 768 to match the database schema. PORT defaults to 3000. Gemini processes document text for embeddings and receives retrieved excerpts when answering questions.
+Copy `.env.example` to `.env` and fill in the database URL, Gemini key and a random JWT secret of at least 32 characters. Keep the embedding dimension at 768.
 
 ```sh
 npm ci
@@ -18,38 +20,60 @@ npm run db:migrate
 npm start
 ```
 
-Start **npm run worker** in a second terminal from the same directory so both processes share the uploads folder. Run **npm test** for automated checks.
+In a second shell from the same directory, run `npm run worker`. Open [Ai assistant](http://localhost:3000). The API and worker share the `uploads/` directory. The worker deletes temporary PDFs after successful processing or exhausted retries.
 
-## Account setup
+## Docker deployment
 
-Register with an email and password. New and migrated accounts start pending. A trusted database operator verifies the account holder through the company directory before granting access. Registration alone does not establish employment or email ownership. Substitute each verified account ID below.
+Docker Compose packages the API, worker, PostgreSQL, Redis and Caddy on a single host. Caddy is the public entry point. The other services communicate on the Compose network, and named volumes persist the database, queue, temporary uploads and TLS data. The migration service runs before the API and worker start.
+
+1. Copy `deploy.env.example` to `.env.deploy`. Set a long, URL-safe database password, a random JWT secret of at least 32 characters and a Gemini key. Restrict access to this file.
+2. For HTTPS, set `SITE_ADDRESS` to the deployment's DNS name, point it at the host and allow inbound TCP 80 and 443. For local staging, use `http://localhost`.
+3. Build, start and inspect the services.
+
+```sh
+docker compose --env-file .env.deploy config --quiet
+docker compose --env-file .env.deploy up --build -d
+docker compose --env-file .env.deploy ps -a
+docker compose --env-file .env.deploy logs migrate api worker
+```
+
+For an already initialized database, install pgvector before starting the migration service. The database initialization script runs when a fresh volume is created.
+
+Place production access behind your company VPN or identity-aware proxy. For an internet-facing deployment, apply request rate limits at the edge for authentication, uploads and questions. Monitor service health, failed jobs, disk usage and Gemini quotas. Back up PostgreSQL regularly and test restore procedures before upgrades. Retain original policy PDFs in your company document store. Keep the API and worker on the same host with their shared upload volume.
+
+## Accounts and policies
+
+Register in the UI with a work email. New accounts start pending. A trusted operator verifies and provisions the first admin in PostgreSQL. After that, admins can open Access requests, verify each applicant through the company directory and click Approve to grant employee access. Applicants can click Check approval to enter the workspace.
 
 ```sql
 UPDATE users SET role = 'admin' WHERE id = '<verified HR user UUID>';
 UPDATE users SET role = 'employee' WHERE id = '<verified employee UUID>';
 ```
 
-Set a role back to pending to revoke company access. Changes apply on the next protected request. Existing personal PDFs stay private after migration. HR can re-upload reviewed policies to publish them. Each deployment represents one company.
+Set a role back to `pending` to revoke company access on the next protected request. Existing personal PDFs stay private. HR can re-upload reviewed documents to publish them.
 
-## Try the workflow
+## Verification
 
-| Method and path | Caller | Request or response |
+Run the automated suite with `npm test`. It includes frontend serving, role checks and a PDF-to-answer integration test that uses the real multipart upload, PDF parser and processing code with mocked external dependencies.
+
+Run the live smoke test against a **staging instance** with working PostgreSQL, Redis, worker and Gemini credentials.
+
+1. Register two staging accounts and assign them the `admin` and `employee` roles.
+2. Set `SMOKE_BASE_URL` to the staging origin. Set `SMOKE_ADMIN_EMAIL`, `SMOKE_ADMIN_PASSWORD`, `SMOKE_EMPLOYEE_EMAIL` and `SMOKE_EMPLOYEE_PASSWORD` in the test shell.
+3. Run `npm run test:smoke`.
+
+The smoke test checks the homepage and database, signs in as both users, uploads [the fictional leave policy PDF](test/fixtures/demo-leave-policy.pdf), waits for processing and verifies that the answer states seven days and cites the uploaded document. The upload becomes a searchable policy, so use staging. To exercise the same flow in the browser, upload the PDF as the admin, wait for **Published**, then sign in as the employee and ask ‚ÄúHow many days of unused annual leave can I carry forward?‚Äù
+
+## API reference
+
+Use `Authorization: Bearer <token>` with protected routes. Login tokens expire after one hour.
+
+| Method and path | Access | Request or result |
 | --- | --- | --- |
-| POST /api/v1/auth/register | Anyone | JSON with email and password (8ñ72 characters, up to 72 UTF-8 bytes). Returns user ID. |
-| POST /api/v1/auth/login | Registered account | JSON with email and password. Returns a one-hour token. |
-| GET /api/v1/auth/me | Signed-in account | Returns the current account and role. |
-| POST /api/v1/documents/upload | Admin | Multipart field named document, one PDF up to 10 MiB. Returns 202 and a document ID. |
-| GET /api/v1/documents/:documentId/status | Uploading admin | Poll until completed or failed. |
-| POST /api/v1/questions/ask | Employee or admin | JSON with a question of 1ñ1000 characters. Returns answer and sources. |
-| GET /health and GET /health/db | Anyone | API and database availability. |
-
-Send the login token as an Authorization header with the value **Bearer TOKEN**. Example in PowerShell, after setting the two token variables from separate login responses:
-
-```powershell
-$api = 'http://localhost:3000/api/v1'
-curl.exe -H "Authorization: Bearer $hrToken" -F "document=@leave-policy.pdf" "$api/documents/upload"
-# After the upload reaches completed, ask as an employee.
-Invoke-RestMethod "$api/questions/ask" -Method Post -Headers @{Authorization="Bearer $employeeToken"} -ContentType 'application/json' -Body '{"question":"What does our leave policy say about carryover?"}'
-```
-
-A missing or invalid token returns 401. An authenticated account with insufficient access returns 403. If an upload stays queued, check Redis and the worker terminal. If there are no searchable policies, the answer includes an empty sources list.
+| POST /api/v1/auth/register | Public | Email and password. Returns the new user. |
+| POST /api/v1/auth/login | Registered account | Email and password. Returns a token. |
+| GET /api/v1/auth/me | Signed-in account | Returns the current user and role. |
+| POST /api/v1/documents/upload | Admin | One PDF up to 10 MiB in the multipart field `document`. Returns HTTP 202 and a document ID. |
+| GET /api/v1/documents/:documentId/status | Uploading admin | Returns the processing status. |
+| POST /api/v1/questions/ask | Employee or admin | JSON with a `question` of 1‚Äì1000 characters. Returns an answer and sources. |
+| GET /health and GET /health/db | Public | Check API and database availability. |

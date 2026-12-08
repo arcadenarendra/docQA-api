@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/bot.svg" type="image/svg+xml">
+  <title>Ai assistant</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/desk.js"></script>
+</head>
+<body>
+  <header><div class="brand"><span class="mark" aria-hidden="true"><img src="/bot.svg" width="26" height="26" alt=""></span> Ai assistant</div>
+    <div id="account" hidden><span id="identity"></span><button id="sign-out" class="secondary">Sign out</button></div>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="label">Company knowledge base</p>
+      <h1>Ask your company assistant.</h1>
+      <p>Search the documents your company has shared. Ask about a detail, a deadline, or a process in your own words.</p>
+    </section>
+    <div class="workspace">
+      <section class="panel" id="auth">
+        <h2 id="auth-title">Sign in</h2>
+        <form id="auth-form">
+          <label for="email">Work email</label>
+          <input type="email" id="email" autocomplete="email" required>
+          <label for="password">Password</label>
+          <input type="password" id="password" autocomplete="current-password" minlength="8" maxlength="72" required>
+          <button type="submit" id="auth-submit">Sign in</button>
+        </form>
+        <button type="button" class="link" id="auth-mode">Request access</button>
+      </section>
+      <section class="panel" id="pending" hidden>
+        <h2>Approval pending</h2>
+        <p>Your account needs to be approved before you can search company policies.</p>
+        <button id="refresh">Check approval</button>
+      </section>
+      <div class="desk-intro">
+        <h1>Ask the help desk</h1>
+        <p>Get answers from the documents your company has shared here.</p>
+      </div>
+      <section class="panel" id="questions" hidden>
+        <div class="chat-heading">
+          <span class="avatar" id="avatar" aria-hidden="true"><img src="/bot.svg" width="26" height="26" alt=""></span>
+          <div><h2 id="bot-name">Ai assistant</h2><small>Assistant</small></div>
+        </div>
+        <div class="transcript" id="transcript" role="log" aria-label="Help desk conversation">
+          <p class="source-note">Source: Published company documents</p>
+          <p class="bubble incoming">Hi! I'm your company assistant. How can I help you today?</p>
+          <div id="messages"></div>
+        </div>
+        <form id="question-form">
+          <input id="question" aria-label="Message" autocomplete="off" maxlength="1000" required placeholder="Type a message...">
+          <button type="submit">Send</button>
+        </form>
+      </section>
+      <aside class="question-guide" aria-labelledby="guide-heading">
+        <h2 id="guide-heading">How to ask</h2>
+        <p>Name the topic and the detail you need. Include the document title if you know it.</p>
+        <h3>Try a question</h3>
+        <p>Choose an example to edit before sending.</p>
+        <div id="examples">
+          <button type="button">When does unused annual leave expire?</button>
+          <button type="button">What receipts do I need for a travel expense claim?</button>
+          <button type="button">Who should I contact to request remote work?</button>
+        </div>
+      </aside>
+      <div class="admin-tools">
+      <h2 class="tools-title">Administration</h2>
+      <section class="panel" id="inbox" hidden>
+        <h2>Access requests</h2>
+        <p>Verify each applicant through the company directory before approving employee access.</p>
+        <button id="reload-inbox" class="secondary">Refresh inbox</button>
+        <p id="inbox-status" role="status"></p>
+        <ul id="requests"></ul>
+      </section>
+      <section class="panel" id="admin" hidden>
+        <h2>Publish a policy</h2>
+        <p>Choose a PDF up to 10 MiB. It becomes searchable once processing completes.</p>
+        <form id="upload-form">
+          <label for="pdf">Policy PDF</label>
+          <input type="file" id="pdf" accept="application/pdf,.pdf" required>
+          <button type="submit">Upload PDF</button>
+        </form>
+        <p id="upload-status" role="status"></p>
+        <button id="check-upload" class="secondary" hidden>Check status</button>
+      </section>
+      <section class="panel library" id="library" hidden>
+        <h2>Document library</h2>
+        <p>Completed documents supply answers to employees. Remove outdated versions here.</p>
+        <button class="secondary" id="reload-library">Refresh library</button>
+        <p role="status" id="library-status"></p>
+        <ul id="document-list"></ul>
+      </section>
+      </div>
+      <p id="message" role="status" hidden></p>
+    </div>
+  </main>
+</body>
+</html>
