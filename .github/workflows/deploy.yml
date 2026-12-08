@@ -1,0 +1,44 @@
+name: Deploy Ai assistant
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test application
+        run: |
+          docker run --rm -v "$PWD:/app" -w /app node:24-bookworm-slim sh -ec 'npm ci && npm test'
+      - name: Deploy tested revision
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?Configure DEPLOY_HOST}" "${DEPLOY_USER:?Configure DEPLOY_USER}"
+          : "${DEPLOY_KEY:?Configure DEPLOY_SSH_KEY}" "${KNOWN_HOSTS:?Configure DEPLOY_KNOWN_HOSTS}"
+          install -m 700 -d ~/.ssh
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          remote=("$DEPLOY_USER@$DEPLOY_HOST")
+          ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/id_deploy)
+          release="ai-assistant/releases/$GITHUB_SHA"
+          ssh "${ssh_opts[@]}" -- "${remote[@]}" "test -s ai-assistant/.env.deploy && mkdir -p '$release'"
+          git archive HEAD | ssh "${ssh_opts[@]}" -- "${remote[@]}" "tar -xf - -C '$release'"
+          ssh "${ssh_opts[@]}" -- "${remote[@]}" "cd '$release' && docker compose -p ai-assistant --env-file ../../.env.deploy config --quiet && docker compose -p ai-assistant --env-file ../../.env.deploy up --build --wait --wait-timeout 180 -d && docker compose -p ai-assistant --env-file ../../.env.deploy exec -T api node -e \"fetch('http://localhost:3000/health/db').then(r => process.exit(r.ok ? 0 : 1))\""

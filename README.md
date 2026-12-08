@@ -77,3 +77,13 @@ Use `Authorization: Bearer <token>` with protected routes. Login tokens expire a
 | GET /api/v1/documents/:documentId/status | Uploading admin | Returns the processing status. |
 | POST /api/v1/questions/ask | Employee or admin | JSON with a `question` of 1–1000 characters. Returns an answer and sources. |
 | GET /health and GET /health/db | Public | Check API and database availability. |
+
+### Deploy from GitHub Actions
+
+The **Deploy Ai assistant** workflow runs manually on main. It tests the selected revision and deploys the Compose stack over SSH to a Linux Docker host. The deployment user needs Docker Compose access. Set up DNS and HTTPS as described above.
+
+On the server create `~/ai-assistant/.env.deploy` using the production settings from `deploy.env.example` and restrict its permissions to 600. The workflow uses the Compose project name `ai-assistant` across releases so its database and other named volumes persist. This targets a fresh deployment. When moving an existing stack, use its existing Compose project name and volumes.
+
+In GitHub, open **Settings → Environments → production** and add the environment secrets `DEPLOY_HOST` (hostname), `DEPLOY_USER` (SSH user), `DEPLOY_SSH_KEY` (dedicated private key whose public key is authorized on the host), and `DEPLOY_KNOWN_HOSTS` (verified SSH host key entry for that hostname). The workflow connects on TCP 22. Keep application secrets in the server environment file.
+
+Open **Actions → Deploy Ai assistant → Run workflow**, select **main**, and run it. After success, open the production site's `/health/db` endpoint and complete the account setup below.
